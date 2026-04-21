@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fish Game</title>
+
+<style>
+  body {
+    margin: 0;
+    background: #0a3d62;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    overflow: hidden;
+    font-family: Arial, sans-serif;
+    color: white;
+  }
+
+  canvas {
+    background: linear-gradient(#3c9dd0, #0a3d62);
+    box-shadow: 0 0 20px rgba(0,0,0,0.5);
+    touch-action: none;
+  }
+
+  #ui {
+    margin-top: 10px;
+    text-align: center;
+  }
+
+  #topbar {
+    position: absolute;
+    top: 10px;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  #homeBtn {
+    pointer-events: auto;
+    background: #1e90ff;
+    color: white;
+    border: none;
+    padding: 10px 15px;
+    border-radius: 10px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+
+  #homeBtn:hover {
+    background: #0c6fd1;
+  }
+
+  #controls {
+    margin-top: 10px;
+    display: grid;
+    grid-template-columns: 60px 60px 60px;
+    grid-template-rows: 60px 60px;
+    gap: 5px;
+    justify-content: center;
+  }
+
+  button {
+    font-size: 18px;
+    border: none;
+    border-radius: 10px;
+    background: #1e90ff;
+    color: white;
+  }
+
+  button:active {
+    background: #0c6fd1;
+  }
+
+  .empty {
+    visibility: hidden;
+  }
+</style>
+</head>
+
+<body>
+
+<!-- HOMEPAGE BUTTON -->
+<div id="topbar">
+  <button id="homeBtn"
+    onclick="window.open('https://sites.google.com/view/bayobservationboxes/home', '_blank')">
+    ⬅ Back to Homepage
+  </button>
+</div>
+
+<canvas id="game" width="500" height="500"></canvas>
+
+<div id="ui">
+  <div>Score: <span id="score">0</span></div>
+
+  <div id="controls">
+    <div class="empty"></div>
+    <button onclick="setDir(0,-1)">▲</button>
+    <div class="empty"></div>
+
+    <button onclick="setDir(-1,0)">◀</button>
+    <button onclick="setDir(0,1)">▼</button>
+    <button onclick="setDir(1,0)">▶</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const scoreEl = document.getElementById("score");
+
+const grid = 20;
+
+let fish, micro, score, count;
+
+function init() {
+  fish = {
+    x: 160,
+    y: 160,
+    dx: grid,
+    dy: 0,
+    cells: [],
+    maxCells: 5
+  };
+
+  micro = {
+    x: rand(0, 24) * grid,
+    y: rand(0, 24) * grid
+  };
+
+  score = 0;
+  count = 0;
+  scoreEl.textContent = score;
+}
+
+function rand(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function reset() {
+  init();
+}
+
+// draw fish segment
+function drawSegment(x, y, angle, head=false) {
+  ctx.save();
+  ctx.translate(x + grid/2, y + grid/2);
+  ctx.rotate(angle);
+
+  ctx.fillStyle = "#feca57";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 10, 6, 0, 0, Math.PI*2);
+  ctx.fill();
+
+  if (head) {
+    ctx.fillStyle = "#000";
+    ctx.beginPath();
+    ctx.arc(4, -2, 2, 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.fillStyle = "#ff9f43";
+    ctx.beginPath();
+    ctx.moveTo(0,0);
+    ctx.lineTo(-4,-8);
+    ctx.lineTo(4,-4);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    ctx.fillStyle = "#ff9f43";
+    ctx.beginPath();
+    ctx.moveTo(-10,0);
+    ctx.lineTo(-16,-5);
+    ctx.lineTo(-16,5);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+// movement
+function setDir(x,y) {
+  if (fish.dx !== -x * grid && fish.dy !== -y * grid) {
+    fish.dx = x * grid;
+    fish.dy = y * grid;
+  }
+}
+
+// keyboard
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft") setDir(-1,0);
+  if (e.key === "ArrowRight") setDir(1,0);
+  if (e.key === "ArrowUp") setDir(0,-1);
+  if (e.key === "ArrowDown") setDir(0,1);
+});
+
+// touch swipe
+let startX, startY;
+
+canvas.addEventListener("touchstart", e => {
+  startX = e.touches[0].clientX;
+  startY = e.touches[0].clientY;
+});
+
+canvas.addEventListener("touchend", e => {
+  let dx = e.changedTouches[0].clientX - startX;
+  let dy = e.changedTouches[0].clientY - startY;
+
+  if (Math.abs(dx) > Math.abs(dy)) {
+    dx > 0 ? setDir(1,0) : setDir(-1,0);
+  } else {
+    dy > 0 ? setDir(0,1) : setDir(0,-1);
+  }
+});
+
+function loop() {
+  requestAnimationFrame(loop);
+
+  if (++count < 6) return;
+  count = 0;
+
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  fish.x += fish.dx;
+  fish.y += fish.dy;
+
+  // silent restart on death
+  if (
+    fish.x < 0 || fish.x >= canvas.width ||
+    fish.y < 0 || fish.y >= canvas.height
+  ) reset();
+
+  fish.cells.unshift({x: fish.x, y: fish.y});
+  if (fish.cells.length > fish.maxCells) fish.cells.pop();
+
+  // food
+  ctx.fillStyle = "#7bed9f";
+  ctx.beginPath();
+  ctx.arc(micro.x + 10, micro.y + 10, 6, 0, Math.PI*2);
+  ctx.fill();
+
+  fish.cells.forEach((c, i) => {
+
+    let angle = 0;
+
+    if (i < fish.cells.length - 1) {
+      let n = fish.cells[i+1];
+      angle = Math.atan2(c.y - n.y, c.x - n.x);
+    } else {
+      let p = fish.cells[i-1];
+      if (p) angle = Math.atan2(p.y - c.y, p.x - c.x);
+    }
+
+    drawSegment(c.x, c.y, angle, i === 0);
+
+    // eat
+    if (c.x === micro.x && c.y === micro.y) {
+      fish.maxCells++;
+      score++;
+      scoreEl.textContent = score;
+
+      micro.x = rand(0,24)*grid;
+      micro.y = rand(0,24)*grid;
+    }
+
+    // self collision
+    for (let j=i+1; j<fish.cells.length; j++) {
+      if (c.x === fish.cells[j].x && c.y === fish.cells[j].y) {
+        reset();
+        return;
+      }
+    }
+  });
+}
+
+init();
+loop();
+</script>
+
+</body>
+</html>
